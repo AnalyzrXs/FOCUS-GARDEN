@@ -1,0 +1,123 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Focus Garden</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#6c4cf1">
+<meta name="claude:search" content="A habit and screen-time app where a plant grows as you finish habits. It has a focus timer, mystery rewards, a breathing reset for scroll urges and a 14-day insights chart. Colorful rounded design with animations.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap">
+<style>
+:root{box-sizing:border-box;--bg:#f3f0ff;--card:#fff;--ink:#231b45;--a:#6c4cf1;--b:#ff6f91;--c:#22b58a;padding-top:env(safe-area-inset-top,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141029;--card:#221c42;--ink:#f4f1ff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#141029;--card:#221c42;--ink:#f4f1ff;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Fredoka,system-ui,sans-serif}
+main{max-width:430px;margin:auto;padding:16px 16px 110px}h1,h2{margin:8px 0;line-height:1.15}
+.card{background:var(--card);border-radius:26px;padding:18px;margin:14px 0;box-shadow:0 8px 24px #3a20a01a;animation:up .4s both}
+.hero{background:linear-gradient(135deg,var(--a),var(--b));color:#fff;text-align:center}
+@keyframes up{from{opacity:0;transform:translateY(12px)}}
+button{font:inherit;font-weight:600;border:0;border-radius:99px;padding:11px 18px;background:var(--a);color:#fff;cursor:pointer;min-height:44px;transition:transform .15s}button:active{transform:scale(.93)}button:disabled{opacity:.4}
+.soft{background:#6c4cf122;color:var(--ink)}.on{background:var(--c)}.urge{width:100%;background:var(--b);color:#2a0a16;font-size:20px}
+input,select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:2px solid #6c4cf133;border-radius:16px;padding:10px;margin:6px 0}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between}.wrap{display:flex;gap:8px;flex-wrap:wrap}
+.plant{font-size:84px;display:inline-block;animation:sway 3s ease-in-out infinite alternate}@keyframes sway{from{transform:rotate(-6deg)}to{transform:rotate(6deg) scale(1.06)}}
+.bar{height:12px;border-radius:9px;background:#fff5;overflow:hidden}.bar i{display:block;height:100%;background:#ffe66d;transition:width .8s}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:center;gap:4px;background:var(--card);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;max-width:100px;background:none;color:var(--ink);padding:6px;font-size:13px}nav button.on{background:var(--a);color:#fff}
+#over{position:fixed;inset:0;z-index:5;background:var(--bg);overflow:auto;padding:env(safe-area-inset-top,0px) 16px 24px;text-align:center}#over:empty{display:none}#over>div{max-width:400px;margin:auto}
+.ring{width:220px;height:220px;margin:16px auto;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c) var(--v),#8883 0)}.ring b{width:190px;height:190px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-size:44px}
+.orb{width:180px;height:180px;margin:30px auto;border-radius:50%;background:radial-gradient(circle,#b7f5df,var(--a));animation:breathe 16s linear infinite}@keyframes breathe{0%{transform:scale(.6)}25%,50%{transform:scale(1.1)}75%,100%{transform:scale(.6)}}
+.gift{font-size:110px;background:none;animation:sway .25s infinite alternate}
+.conf{position:fixed;top:-20px;font-size:22px;animation:fall 2s ease-in forwards;pointer-events:none;z-index:9}@keyframes fall{to{transform:translateY(105vh) rotate(500deg)}}
+.chart{display:flex;gap:4px;align-items:flex-end;height:130px}.chart button{flex:1;padding:0;min-height:6px;border-radius:8px}
+#msg{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:12px;right:12px;z-index:8;background:#ffe66d;color:#231b45;border-radius:16px;padding:10px;text-align:center}#msg:empty{display:none}
+@media(prefers-reduced-motion:reduce){.card,.plant,.gift,.conf{animation:none}}
+</style></head><body><main id="app"></main><div id="over"></div><p id="msg" role="status"></p>
+<script>
+const KEY='pow1',$=i=>document.getElementById(i),all=(q,f)=>document.querySelectorAll(q).forEach(f);
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let S={user:null,habits:[],log:[],xp:0,tokens:0,dry:0,lastUrge:0},tab='home',timer,msgT,mode;
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)))}catch(e){}
+S.moods=S.moods||{};S.cards=S.cards||[];
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){say('Progress isn’t being saved in this browser.')}};
+const say=t=>{$('msg').textContent=t;clearTimeout(msgT);msgT=setTimeout(()=>$('msg').textContent='',4000)};
+const day=(n=0)=>{const d=new Date();d.setDate(d.getDate()-n);return d.toLocaleDateString('en-CA')};
+const done=h=>S.log.some(l=>l.h===h.id&&l.day===day());
+const click=(id,f)=>{if($(id))$(id).onclick=f};
+const Q=['I reach for my phone when work gets hard','I scroll longer than I meant to','I check my phone right after waking','I struggle to focus for 25 minutes','Scrolling delays my sleep'];
+const CARDS=['Testing yourself usually beats rereading.','Spacing study over days helps memory.','Keeping your phone in another room removes a cue.','An if-then plan makes starting easier.','Sleep helps you keep what you learned.'];
+let ans=[],step=0,name='',screen=240;
+function onboard(){
+ const q=step-1;
+ $('app').innerHTML=`<div class="card hero"><div class="plant">🌱</div><h1>Focus Garden</h1><div class="bar"><i style="width:${step/6*100}%"></i></div></div><div class="card">${step===0?`<label>Your name<input id="name" value="${esc(name)}"></label><label>Screen time today (minutes)<input id="scr" type="number" min="0" max="1440" value="${screen}"></label><button id="next">Plant my seed</button>`:`<h2>${Q[q]}</h2><div class="wrap">${['Never 😌','Rarely 🙂','Sometimes 😐','Often 😵','Always 🫠'].map((t,i)=>`<button class="soft" data-a="${i}">${t}</button>`).join('')}</div>`}</div>`;
+ click('next',()=>{name=$('name').value.trim();screen=Math.max(0,+$('scr').value||0);if(!name)return say('Tell me your name first');step=1;onboard()});
+ all('[data-a]',b=>b.onclick=()=>{ans[q]=+b.dataset.a;if(step<5){step++;return onboard()}
+  const score=100-ans.reduce((a,v)=>a+v,0)*4,target=Math.round(screen*(score>=70?.9:score>=45?.8:.7));
+  S.user={name,score,target};save();render();say(`Focus score ${score}. Aim for ${target} screen minutes a day.`);party()});
+}
+function render(){
+ if(!S.user)return onboard();
+ const u=S.user,lv=Math.floor(S.xp/50)+1,n=S.habits.filter(done).length;let h='';
+ if(tab==='home')h=`<div class="card hero"><h2>Hi ${esc(u.name)}</h2><div class="plant">${['🌱','🌿','🪴','🌳','🌸'][Math.min(lv-1,4)]}</div><h2>Level ${lv}</h2><div class="bar"><i style="width:${S.xp%50*2}%"></i></div><p>${S.xp} XP · 🪙 ${S.tokens} · ${n}/${S.habits.length} done today</p></div>
+  <button class="urge" id="urge">🌊 I want to scroll</button>
+  <div class="card"><h2>How do you feel?</h2><div class="row">${['😞','😕','😐','🙂','🤩'].map((e,i)=>`<button class="soft ${S.moods[day()]===i+1?'on':''}" data-m="${i+1}" aria-label="Mood ${i+1} of 5">${e}</button>`).join('')}</div></div>
+  <h2>Today’s quests</h2>${S.habits.map(x=>`<div class="card row"><span>${x.proof==='timer'?'⏱️':x.proof==='photo'?'📷':'📝'} <b>${esc(x.title)}</b>${x.proof==='timer'?` · ${x.min} min`:''}</span><span><button data-go="${x.id}" ${done(x)?'disabled':''}>${done(x)?'✓':'Start'}</button> <button class="soft" data-del="${x.id}" aria-label="Delete habit">✕</button></span></div>`).join('')}
+  ${S.habits.length<3?`<div class="card"><div class="wrap">${['Read 15 pages','Code for 45 mins','Workout'].map(p=>`<button class="soft" data-p="${p}">+ ${p}</button>`).join('')}</div><input id="title" placeholder="Or type your own habit" aria-label="Habit name"><select id="proof" aria-label="Proof type"><option value="timer">Prove with focus timer</option><option value="note">Prove with a note</option><option value="photo">Prove with a photo</option></select><input id="min" type="number" value="25" min="1" max="180" aria-label="Timer minutes"><button id="add">Add habit</button></div>`:''}`;
+ if(tab==='stats'){
+  const d=[...Array(14)].map((_,i)=>{const k=day(13-i),l=S.log.filter(x=>x.day===k);return{k,h:l.filter(x=>x.h).length,w:l.filter(x=>!x.h).length,m:S.moods[k],l}});
+  const avg=a=>a.length>1?(a.reduce((s,x)=>s+x.m,0)/a.length).toFixed(1):null,yes=avg(d.filter(x=>x.m&&x.h)),no=avg(d.filter(x=>x.m&&!x.h));
+  const trig={};S.log.forEach(x=>x.trigger&&(trig[x.trigger]=(trig[x.trigger]||0)+1));const top=Object.keys(trig).sort((a,b)=>trig[b]-trig[a])[0];
+  h=`<h1>Insights</h1><div class="card"><div class="chart">${d.map((x,i)=>`<button data-d="${i}" style="height:${6+Math.min(x.h+x.w,6)*19}px" aria-label="${x.k}"></button>`).join('')}</div><p id="info">Last 14 days. Tap a bar.</p></div>
+  <div class="card"><h2>Habits and mood</h2><p>${yes&&no?`Mood is ${yes}/5 on habit days and ${no}/5 on other days. This is a pattern, not proof of cause.`:'Tap your mood daily. This needs 2 days with habits and 2 without.'}</p></div>
+  <div class="card"><h2>Urge wins: ${S.log.filter(x=>!x.h).length}</h2><p>${top?'Most common trigger: '+top:'No triggers logged yet.'}</p></div>`;S.d=d}
+ if(tab==='me')h=`<h1>Me</h1><div class="card"><p>Focus score <b>${u.score}/100</b></p><label>Name<input id="nm" value="${esc(u.name)}"></label><label>Screen target (minutes)<input id="tg" type="number" value="${u.target}"></label><button id="prof">Save</button></div>
+  <div class="card"><h2>🪙 ${S.tokens} tokens</h2><button id="spend">Spend 5 for 5 minutes off</button></div>
+  <div class="card"><h2>Card collection ${S.cards.length}/${CARDS.length}</h2>${S.cards.map(c=>`<p>💡 ${c}</p>`).join('')||'<p>Open mystery boxes to find cards.</p>'}</div>
+  <div class="card"><button id="copy">Copy my data</button> <button class="soft" id="reset">Reset</button><textarea id="out" hidden rows="5" aria-label="My data"></textarea></div>`;
+ $('app').innerHTML=h+`<nav>${[['home','🏡 Garden'],['stats','📈 Insights'],['me','🙂 Me']].map(([k,t])=>`<button data-t="${k}" class="${tab===k?'on':''}">${t}</button>`).join('')}</nav>`;
+ all('[data-t]',b=>b.onclick=()=>{tab=b.dataset.t;render();scrollTo(0,0)});
+ all('[data-m]',b=>b.onclick=()=>{S.moods[day()]=+b.dataset.m;save();render()});
+ all('[data-p]',b=>b.onclick=()=>$('title').value=b.dataset.p);
+ all('[data-go]',b=>b.onclick=()=>session(S.habits.find(x=>x.id==b.dataset.go)));
+ all('[data-del]',b=>b.onclick=()=>{if(b.textContent!=='Sure?')return b.textContent='Sure?';S.habits=S.habits.filter(x=>x.id!=b.dataset.del);save();render()});
+ all('[data-d]',b=>b.onclick=()=>{const x=S.d[b.dataset.d];$('info').textContent=`${x.k}: ${x.h} habits, ${x.w} urge wins, mood ${x.m||'not logged'}`});
+ click('add',()=>{const t=$('title').value.trim();if(!t)return say('Name your habit');S.habits.push({id:Date.now(),title:t,proof:$('proof').value,min:Math.min(180,Math.max(1,+$('min').value||25))});save();render()});
+ click('urge',urge);
+ click('prof',()=>{u.name=$('nm').value.trim()||u.name;u.target=Math.max(0,+$('tg').value||0);save();say('Saved')});
+ click('spend',()=>{if(S.tokens<5)return say('You need 5 tokens');S.tokens-=5;save();render();countdown(300,'Enjoy your break 🎈')});
+ click('copy',()=>{const o=$('out');o.hidden=false;o.value=JSON.stringify({...S,d:undefined},null,2);o.select();navigator.clipboard?.writeText(o.value).then(()=>say('Copied'),()=>say('Select and copy the text'))});
+ click('reset',()=>{const b=$('reset');if(b.textContent==='Reset')return b.textContent='Tap again to erase';try{localStorage.removeItem(KEY)}catch(e){}location.reload()});
+}
+function close(){clearInterval(timer);mode=null;$('over').innerHTML='';render()}
+function countdown(sec,title){close();const end=Date.now()+sec*1000;$('over').innerHTML=`<div><h1>${title}</h1><div class="ring" style="--v:100%"><b id="t"></b></div><button id="x">Finish</button></div>`;click('x',close);
+ const tick=()=>{const s=Math.max(0,Math.ceil((end-Date.now())/1000));$('t').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');document.querySelector('.ring').style.setProperty('--v',s/sec*100+'%');if(!s)clearInterval(timer)};tick();timer=setInterval(tick,500)}
+const sliders=()=>['mood','energy'].map(k=>`<label>${k==='mood'?'😊 Mood':'⚡ Energy'}<input id="${k}" type="range" min="1" max="5" value="3"></label>`).join('');
+function session(x){
+ mode='focus';let used=x.saved?.day===day()?x.saved.sec:0,photo=false,run=false;
+ $('over').innerHTML=`<div><h1>${esc(x.title)}</h1>${x.proof==='timer'?'<div class="ring" id="ring"><b id="t"></b></div><button id="go">▶ Focus</button><p>Leaving this tab pauses the timer.</p>':''}${x.proof==='photo'?'<label>📷 Photo proof<input id="photo" type="file" accept="image/*"></label>':''}<textarea id="note" rows="3" placeholder="What did you do or learn?" aria-label="Reflection note"></textarea>${sliders()}<button id="ok">Check in</button> <button class="soft" id="x">Back</button></div>`;
+ const draw=()=>{if(x.proof!=='timer')return;const s=Math.max(0,Math.ceil(x.min*60-used));$('t').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');$('ring').style.setProperty('--v',Math.min(100,used/(x.min*.6))+'%')};draw();
+ const stop=()=>{clearInterval(timer);run=false;if($('go'))$('go').textContent='▶ Focus'};
+ session.stop=stop;
+ click('go',()=>{if(run)return stop();run=true;$('go').textContent='⏸ Pause';let last=Date.now();timer=setInterval(()=>{const now=Date.now(),g=(now-last)/1000;last=now;if(g<5)used+=g;x.saved={day:day(),sec:used};save();draw();if(used>=x.min*60){stop();say('Time is up. Check in! 🎉')}},500)});
+ if($('photo'))$('photo').onchange=e=>photo=!!e.target.files[0];
+ click('x',close);
+ click('ok',()=>{if(x.proof==='timer'&&used<x.min*60)return say('Finish the timer first');if(x.proof==='note'&&$('note').value.trim().split(/\s+/).length<8)return say('Write at least 8 words');if(x.proof==='photo'&&!photo)return say('Add a photo first');
+  S.log.push({h:x.id,day:day(),mood:+$('mood').value,energy:+$('energy').value,note:$('note').value});S.moods[day()]=+$('mood').value;box(10,5)});
+}
+function urge(){
+ mode='urge';let trigger='';const start=Date.now();
+ $('over').innerHTML=`<div><h1>Ride the wave 🌊</h1><div class="orb"></div><h2 id="step"></h2><p>What set it off?</p><div class="wrap">${['Bored','Stressed','Tired','Autopilot'].map(t=>`<button class="soft" data-tr="${t}">${t}</button>`).join('')}</div>${sliders()}<button id="ok" disabled>I rode it out</button> <button class="soft" id="x">Back</button></div>`;
+ all('[data-tr]',b=>b.onclick=()=>{trigger=b.dataset.tr;all('[data-tr]',c=>c.classList.toggle('on',c===b))});
+ const tick=()=>{const t=Math.floor((Date.now()-start)/1000);if(t>=60){clearInterval(timer);$('step').textContent='You did it!';$('ok').disabled=false}else $('step').textContent=['Breathe in','Hold','Breathe out','Hold'][Math.floor(t/4)%4]+' · '+(60-t)};tick();timer=setInterval(tick,250);
+ click('x',close);
+ click('ok',()=>{S.log.push({h:0,day:day(),mood:+$('mood').value,energy:+$('energy').value,trigger});if(Date.now()-S.lastUrge<9e5){save();close();return say('Urge win counted')}S.lastUrge=Date.now();box(5,2,true)});
+}
+function box(xp,tok,after){
+ clearInterval(timer);mode=null;
+ const surge=S.dry>=6||Math.random()<.25;S.dry=surge?0:S.dry+1;if(surge)xp*=2;if(Math.random()<.15)tok+=10;
+ const fresh=CARDS.filter(c=>!S.cards.includes(c)),card=Math.random()<.2&&fresh.length?fresh[0]:'';if(card)S.cards.push(card);S.xp+=xp;S.tokens+=tok;save();
+ $('over').innerHTML=`<div><h1>Tap your mystery box</h1><button class="gift" id="g" aria-label="Open reward">🎁</button></div>`;
+ click('g',()=>{party();$('over').innerHTML=`<div><h1>${surge?'⚡ Dopamine Surge!':'Nice work!'}</h1><div class="plant">🌟</div><h2>+${xp} XP · +${tok} tokens</h2>${card?`<p>💡 ${card}</p>`:''}${after?'<p>Now try 2 minutes: drink water or stretch.</p><button id="two">Start 2 minutes</button> ':''}<button id="x">Back to garden</button></div>`;click('x',close);click('two',()=>countdown(120,'Drink water or stretch 💧'))});
+}
+function party(){for(let i=0;i<24;i++){const e=document.createElement('span');e.className='conf';e.textContent=['✨','🎉','💜','🌸'][i%4];e.style.left=Math.random()*95+'vw';e.style.animationDelay=Math.random()+'s';document.body.append(e);setTimeout(()=>e.remove(),3200)}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='focus'){session.stop();say('Timer paused: you left the tab')}});
+render();
+</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script>
+</body></html>
